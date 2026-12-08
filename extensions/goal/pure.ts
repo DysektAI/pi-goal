@@ -183,10 +183,11 @@ export function goalStatusLines(state: GoalState): string[] {
 // ── Judge parsing ───────────────────────────────────────────────────────────
 
 export function parseJudgeOutput(text: string): JudgeOutput | null {
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
   try {
-    const parsed = JSON.parse(jsonMatch[0]);
+    const parsed = JSON.parse(text.slice(start, end + 1));
     if (
       typeof parsed.done !== "boolean" ||
       typeof parsed.blocked !== "boolean" ||
