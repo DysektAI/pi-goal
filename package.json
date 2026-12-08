@@ -1,0 +1,59 @@
+{
+  "name": "@dysektai/pi-goal",
+  "version": "0.1.0",
+  "description": "Session-backed goal continuation and assessment for the Pi coding agent.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "goal"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DysektAI/pi-goal.git"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "tsx --test extensions/goal/tests.ts tests/compatibility.test.ts",
+    "typecheck": "tsc --pretty false",
+    "verify": "npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-ai": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@types/node": "22.20.5",
+    "typescript": "6.0.3",
+    "tsx": "4.23.12"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/goal/index.ts"
+    ]
+  },
+  "files": [
+    "extensions/goal/index.ts",
+    "extensions/goal/pure.ts",
+    "extensions/goal/judge-role.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "overrides": {
+    "@earendil-works/chord": "1.0.0",
+    "@earendil-works/pi-codemode": "1.8.0",
+    "@earendil-works/pi-mcp": "1.8.0",
+    "@earendil-works/pi-telemetry": "1.8.0",
+    "@earendil-works/pi-coding-agent@1.8.0": {
+      "undici": "8.12.4",
+      "minimatch": "11.0.10"
+    },
+    "standardwebhooks": "1.1.1",
+    "ws": "8.23.1"
+  }
+}
