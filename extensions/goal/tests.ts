@@ -16,10 +16,7 @@
  * 9. Judge invocation gating
  * 10. Decomposition / subagent prompt integration
  *
- * Run with:
- *   npx tsx --test pi/agent/extensions/goal/tests.ts
- * or (after sync) against the installed copy:
- *   npx tsx --test ~/.pi/agent/extensions/goal/tests.ts
+ * Run with `npm test` (Node's built-in test runner).
  */
 
 import { describe, it, beforeEach, afterEach } from "node:test";

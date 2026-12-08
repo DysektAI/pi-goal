@@ -2,7 +2,7 @@
  * Pure goal helpers shared by the extension (index.ts) and unit tests (tests.ts).
  *
  * Keep this module free of pi-ai / pi-coding-agent imports so tests can run with
- * `npx tsx --test` without loading the live extension runtime.
+ * `node --test` without loading the live extension runtime.
  */
 
 // ── Types ───────────────────────────────────────────────────────────────────
