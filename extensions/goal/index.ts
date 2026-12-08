@@ -74,9 +74,9 @@ import {
   CONTINUATION_TAG,
   CUSTOM_TYPE,
   buildContinuationPrompt as buildContinuationPromptPure,
-  detectCompletionSignalFromMessages,
   extractUserMessageText,
   generateId,
+  goalStatusLines,
   loadConfigFromEnv,
   now,
   parseJudgeOutput,
@@ -161,14 +161,6 @@ function isModelAvailable(provider: string, modelId: string): boolean {
 // ── Completion Signal Detection ─────────────────────────────────────────────
 
 /**
- * Detect whether the working model has signalled it's done working.
- * Delegates to the pure helper so tests cover the same logic.
- */
-function detectCompletionSignal(event: AgentEndEvent): boolean {
-  return detectCompletionSignalFromMessages(event.messages as any);
-}
-
-/**
  * Determine whether the judge should run on this turn.
  * The judge runs when:
  * 1. The completion signal is detected (model appears done), OR
@@ -224,29 +216,7 @@ function restoreGoalState(
 function goalStatusParts(): string {
   if (!goalState) return "No active goal";
 
-  const parts: string[] = [];
-
-  parts.push(`Goal: ${goalState.condition}`);
-  parts.push(`Status: ${goalState.status}`);
-  parts.push(
-    `Turns (this run): ${goalState.turnsUsed}/${goalState.maxTurns}`,
-  );
-  parts.push(`Lifetime turns: ${goalState.lifetimeTurnsUsed}`);
-
-  if (goalState.judgeCallCount) {
-    parts.push(`Judge evaluations: ${goalState.judgeCallCount}`);
-  }
-
-  if (goalState.lastJudgeReason) {
-    parts.push(`Last judge: ${goalState.lastJudgeReason}`);
-  }
-
-  if (goalState.lastJudgeIssues && goalState.lastJudgeIssues.length > 0) {
-    parts.push(`Open issues:`);
-    for (const issue of goalState.lastJudgeIssues) {
-      parts.push(`  • ${issue}`);
-    }
-  }
+  const parts = goalStatusLines(goalState);
 
   // Next action hint
   let hint: string;

@@ -14,10 +14,10 @@
     "url": "git+https://github.com/DysektAI/pi-goal.git"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": "^22.19.0 || >=23.8.0"
   },
   "scripts": {
-    "test": "tsx --test extensions/goal/tests.ts tests/compatibility.test.ts",
+    "test": "node --test extensions/goal/tests.ts \"tests/*.test.ts\"",
     "typecheck": "tsc --pretty false",
     "verify": "npm run typecheck && npm test"
   },
@@ -29,8 +29,7 @@
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@earendil-works/pi-ai": "1.8.0",
     "@types/node": "22.20.5",
-    "typescript": "6.0.3",
-    "tsx": "4.23.12"
+    "typescript": "6.0.3"
   },
   "pi": {
     "extensions": [
@@ -45,15 +44,9 @@
     "README.md"
   ],
   "overrides": {
-    "@earendil-works/chord": "1.0.0",
-    "@earendil-works/pi-codemode": "1.8.0",
-    "@earendil-works/pi-mcp": "1.8.0",
-    "@earendil-works/pi-telemetry": "1.8.0",
     "@earendil-works/pi-coding-agent@1.8.0": {
-      "undici": "8.12.4",
       "minimatch": "11.0.10"
     },
-    "standardwebhooks": "1.1.1",
-    "ws": "8.23.1"
+    "standardwebhooks": "1.1.1"
   }
 }

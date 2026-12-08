@@ -2,7 +2,7 @@
  * Pure goal helpers shared by the extension (index.ts) and unit tests (tests.ts).
  *
  * Keep this module free of pi-ai / pi-coding-agent imports so tests can run with
- * `npx tsx --test` without loading the live extension runtime.
+ * `node --test` without loading the live extension runtime.
  */
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -125,6 +125,9 @@ export function loadConfigFromEnv(
     string | undefined
   >,
 ): GoalConfig {
+  const stallLimitText = env.PI_GOAL_STALL_LIMIT?.trim() ?? "";
+  const stallLimit = /^\+?\d+$/.test(stallLimitText) ? Number(stallLimitText) : 0;
+
   return {
     enabled: env.PI_GOAL_DISABLED !== "1" && env.PI_GOAL_DISABLED !== "true",
     maxTurns: parseInt(env.PI_GOAL_MAX_TURNS ?? "", 10) || DEFAULT_MAX_TURNS,
@@ -134,7 +137,7 @@ export function loadConfigFromEnv(
     failOpen: env.PI_GOAL_FAIL_OPEN !== "false",
     continueOnJudgeError: env.PI_GOAL_CONT_ON_ERROR !== "false",
     judgeEvery: parseInt(env.PI_GOAL_JUDGE_EVERY ?? "", 10) || DEFAULT_JUDGE_EVERY,
-    stallLimit: parseInt(env.PI_GOAL_STALL_LIMIT ?? "", 10) || DEFAULT_STALL_LIMIT,
+    stallLimit: Number.isSafeInteger(stallLimit) && stallLimit > 0 ? stallLimit : DEFAULT_STALL_LIMIT,
     decompose: env.PI_GOAL_DECOMPOSE !== "false",
     decomposeModel: env.PI_GOAL_DECOMPOSE_MODEL ?? undefined,
   };

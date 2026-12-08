@@ -16,19 +16,15 @@
  * 9. Judge invocation gating
  * 10. Decomposition / subagent prompt integration
  *
- * Run with:
- *   npx tsx --test pi/agent/extensions/goal/tests.ts
- * or (after sync) against the installed copy:
- *   npx tsx --test ~/.pi/agent/extensions/goal/tests.ts
+ * Run with `npm test` (Node's built-in test runner).
  */
 
-import { describe, it, beforeEach, afterEach } from "node:test";
+import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
   type GoalConfig,
   type GoalState,
-  type JudgeIssue,
   type JudgeOutput,
   CONTINUATION_TAG,
   applyJudgeVerdict,
@@ -38,7 +34,6 @@ import {
   createGoalState,
   detectCompletionSignalFromMessages,
   extractUserMessageText,
-  generateId,
   goalStatusLines,
   isBudgetExhausted,
   isValidDecompositionPlan,
@@ -48,7 +43,6 @@ import {
   parseJudgeOutput,
   pauseGoal,
   resumeGoal,
-  shouldRunJudgeOnTurn,
   statusIcon,
 } from "./pure.ts";
 
@@ -63,13 +57,6 @@ function detectCompletionSignal(event: {
   return detectCompletionSignalFromMessages(event.messages);
 }
 
-function shouldRunJudge(
-  event: { messages: Array<{ role: string; content: any }> },
-  state: Pick<GoalState, "turnsUsed">,
-  config: Pick<GoalConfig, "judgeEvery">,
-): boolean {
-  return shouldRunJudgeOnTurn(event.messages, state, config);
-}
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
@@ -407,6 +394,14 @@ describe("Continuation Prompt Builder", () => {
 });
 
 describe("Config Loading", () => {
+  it("accepts only positive base-10 whole numbers for the stall limit", () => {
+    assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: " 5 " }).stallLimit, 5);
+    assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: "+5" }).stallLimit, 5);
+    for (const invalid of ["", "0", "-2", "2abc", "2.5", "1e3", "9007199254740992"]) {
+      assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: invalid }).stallLimit, 3, invalid);
+    }
+  });
+
   it("loads default config with no env vars", () => {
     const config = loadConfig({});
     assert.equal(config.enabled, true);
