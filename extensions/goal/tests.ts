@@ -394,6 +394,14 @@ describe("Continuation Prompt Builder", () => {
 });
 
 describe("Config Loading", () => {
+  it("accepts only positive base-10 whole numbers for the stall limit", () => {
+    assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: " 5 " }).stallLimit, 5);
+    assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: "+5" }).stallLimit, 5);
+    for (const invalid of ["", "0", "-2", "2abc", "2.5", "1e3", "9007199254740992"]) {
+      assert.equal(loadConfig({ PI_GOAL_STALL_LIMIT: invalid }).stallLimit, 3, invalid);
+    }
+  });
+
   it("loads default config with no env vars", () => {
     const config = loadConfig({});
     assert.equal(config.enabled, true);

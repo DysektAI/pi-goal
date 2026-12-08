@@ -221,7 +221,7 @@ Configure goal behavior via environment variables:
 | `PI_GOAL_FAIL_OPEN` | `true` | When `true`, errors during judging default to "continue" |
 | `PI_GOAL_CONT_ON_ERROR` | `true` | When `true`, judge model call failures default to "continue" |
 | `PI_GOAL_JUDGE_EVERY` | `0` | Force judge every N turns. `0` = only on completion signal (default) |
-| `PI_GOAL_STALL_LIMIT` | `3` | Consecutive failed turns before auto-pause. `0` or an invalid value uses the default |
+| `PI_GOAL_STALL_LIMIT` | `3` | Consecutive failed turns before auto-pause. Must be a positive whole number; `0` or an invalid value uses the default |
 | `PI_GOAL_DECOMPOSE` | `true` | Run goal decomposition pre-step to generate a parallel task plan |
 | `PI_GOAL_DECOMPOSE_MODEL` | (auto) | Model for decomposition. Falls back to judge model, then auto-detect |
 | `PI_GOAL_JUDGE_TIMEOUT_MS` | `90000` | Time limit in milliseconds for each judge and decomposition model call |
@@ -265,7 +265,9 @@ If you don't set `PI_GOAL_JUDGE_MODEL`, Pi tries the judge role from
 12. `fireworks/accounts/fireworks/models/glm-5p1`
 13. `xiaomi-token-plan-sgp/mimo-v2.5-pro`
 
-The first one that exists in your model registry and has valid authentication is used.
+Pi uses the first registered model whose credential lookup returns a nonempty API key.
+It skips candidates without a resolved key, but does not try a later candidate if the
+provider rejects the selected key.
 
 ## Status Display
 
@@ -325,6 +327,9 @@ same entry name and fields so a resumed goal and composer suggestions can use th
 same saved state.
 
 ### Development
+
+Use Node.js 22.19+ on 22.x, 23.8+ on 23.x, or 24+. Earlier 23.x releases
+lack Zstandard support needed by the Pi SDK.
 
 Run `npm ci --ignore-scripts` and `npm run verify`.
 

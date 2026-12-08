@@ -14,7 +14,7 @@
     "url": "git+https://github.com/DysektAI/pi-goal.git"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": "^22.19.0 || >=23.8.0"
   },
   "scripts": {
     "test": "node --test extensions/goal/tests.ts \"tests/*.test.ts\"",
