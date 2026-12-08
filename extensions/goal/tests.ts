@@ -19,13 +19,12 @@
  * Run with `npm test` (Node's built-in test runner).
  */
 
-import { describe, it, beforeEach, afterEach } from "node:test";
+import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
   type GoalConfig,
   type GoalState,
-  type JudgeIssue,
   type JudgeOutput,
   CONTINUATION_TAG,
   applyJudgeVerdict,
@@ -35,7 +34,6 @@ import {
   createGoalState,
   detectCompletionSignalFromMessages,
   extractUserMessageText,
-  generateId,
   goalStatusLines,
   isBudgetExhausted,
   isValidDecompositionPlan,
@@ -45,7 +43,6 @@ import {
   parseJudgeOutput,
   pauseGoal,
   resumeGoal,
-  shouldRunJudgeOnTurn,
   statusIcon,
 } from "./pure.ts";
 
@@ -60,13 +57,6 @@ function detectCompletionSignal(event: {
   return detectCompletionSignalFromMessages(event.messages);
 }
 
-function shouldRunJudge(
-  event: { messages: Array<{ role: string; content: any }> },
-  state: Pick<GoalState, "turnsUsed">,
-  config: Pick<GoalConfig, "judgeEvery">,
-): boolean {
-  return shouldRunJudgeOnTurn(event.messages, state, config);
-}
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 

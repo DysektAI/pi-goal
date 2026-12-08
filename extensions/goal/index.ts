@@ -74,7 +74,6 @@ import {
   CONTINUATION_TAG,
   CUSTOM_TYPE,
   buildContinuationPrompt as buildContinuationPromptPure,
-  detectCompletionSignalFromMessages,
   extractUserMessageText,
   generateId,
   goalStatusLines,
@@ -160,14 +159,6 @@ function isModelAvailable(provider: string, modelId: string): boolean {
 }
 
 // ── Completion Signal Detection ─────────────────────────────────────────────
-
-/**
- * Detect whether the working model has signalled it's done working.
- * Delegates to the pure helper so tests cover the same logic.
- */
-function detectCompletionSignal(event: AgentEndEvent): boolean {
-  return detectCompletionSignalFromMessages(event.messages as any);
-}
 
 /**
  * Determine whether the judge should run on this turn.
