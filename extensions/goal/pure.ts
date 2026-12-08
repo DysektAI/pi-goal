@@ -213,7 +213,8 @@ export function parseJudgeOutput(text: string): JudgeOutput | null {
       }
     }
     return {
-      done: parsed.done,
+      done: parsed.done && !parsed.blocked &&
+        !issues.some(({ severity }) => severity === "critical" || severity === "major"),
       blocked: parsed.blocked,
       reason: parsed.reason,
       confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.5,

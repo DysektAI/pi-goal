@@ -10,7 +10,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import goalExtension from "../extensions/goal/index.ts";
 import { readJudgeRole, judgeModelCandidates } from "../extensions/goal/judge-role.ts";
-import type { GoalState } from "../extensions/goal/pure.ts";
+import { parseJudgeOutput, type GoalState } from "../extensions/goal/pure.ts";
 
 test("the standalone judge reads the existing /config preference and keeps its fallback order", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pi-goal-roles-"));
@@ -115,4 +115,79 @@ test("the real /goal command restores and resumes bundled goal entries", async (
   await start({}, ctx);
   await command("status", ctx);
   assert.match(notices.at(-1) ?? "", /No active goal/);
+});
+
+test("the documented disable flag prevents Goal from registering", (t) => {
+  const saved = process.env.PI_GOAL_DISABLED;
+  t.after(() => {
+    if (saved === undefined) delete process.env.PI_GOAL_DISABLED;
+    else process.env.PI_GOAL_DISABLED = saved;
+  });
+  process.env.PI_GOAL_DISABLED = "1";
+  goalExtension({
+    on() { assert.fail("disabled Goal registered a lifecycle hook"); },
+    registerCommand() { assert.fail("disabled Goal registered /goal"); },
+  } as unknown as ExtensionAPI);
+});
+
+test("a blocking issue overrides the judge's done flag", () => {
+  for (const severity of ["critical", "major"]) {
+    const verdict = parseJudgeOutput(JSON.stringify({
+      done: true, blocked: false, reason: "Review complete",
+      issues: [{ description: "A required check still fails", severity }],
+    }));
+    assert.equal(verdict?.done, false);
+    assert.equal(verdict?.issues[0].severity, severity);
+  }
+});
+
+test("automatic judging tries the next candidate when auth is missing", async (t) => {
+  const agentDir = await mkdtemp(join(tmpdir(), "pi-goal-auth-"));
+  t.after(() => rm(agentDir, { recursive: true, force: true }));
+  const saved = { agentDir: process.env.PI_CODING_AGENT_DIR, judge: process.env.PI_GOAL_JUDGE_MODEL };
+  t.after(() => {
+    if (saved.agentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = saved.agentDir;
+    if (saved.judge === undefined) delete process.env.PI_GOAL_JUDGE_MODEL;
+    else process.env.PI_GOAL_JUDGE_MODEL = saved.judge;
+  });
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  delete process.env.PI_GOAL_JUDGE_MODEL;
+
+  const attempts: string[] = [];
+  const handlers = new Map<string, (event: unknown, ctx: ExtensionCommandContext) => Promise<void>>();
+  const state: GoalState = {
+    id: "auth-fixture", condition: "Complete the check", status: "active",
+    createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", turnsUsed: 0,
+    lifetimeTurnsUsed: 0, maxTurns: 20, source: "interactive",
+  };
+  const ctx = {
+    modelRegistry: {
+      find(provider: string, id: string) {
+        if (id === "claude-opus-4-5" || id === "gpt-4o") return { provider, id };
+      },
+      async getApiKeyAndHeaders(model: { provider: string }) {
+        attempts.push(model.provider);
+        return { ok: false, error: "offline test fixture" };
+      },
+    },
+    sessionManager: {
+      getEntries() { return [{ type: "custom", customType: "goal-state", data: state }]; },
+      getBranch() { return []; },
+    },
+    hasUI: false,
+  } as unknown as ExtensionCommandContext;
+  goalExtension({
+    on(name: string, handler: (event: unknown, ctx: ExtensionCommandContext) => Promise<void>) {
+      handlers.set(name, handler);
+    },
+    registerCommand() {},
+    appendEntry() {},
+    sendUserMessage() {},
+  } as unknown as ExtensionAPI);
+  await handlers.get("session_start")?.({}, ctx);
+  await handlers.get("agent_end")?.({
+    messages: [{ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "All done." }] }],
+  }, ctx);
+  assert.deepEqual(attempts, ["anthropic", "openai"]);
 });

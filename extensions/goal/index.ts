@@ -66,7 +66,7 @@ import type {
   ExtensionContext,
   SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
-import { judgeModelCandidates, readJudgeRole, type JudgeRole } from "./judge-role.ts";
+import { judgeModelCandidates, readJudgeRole, type JudgeModelPair, type JudgeRole } from "./judge-role.ts";
 import {
   type GoalConfig,
   type GoalState,
@@ -348,37 +348,42 @@ function buildJudgeTranscript(
   return transcript;
 }
 
-async function pickJudgeModel(role: JudgeRole | undefined): Promise<{
-  model?: Model<any>;
-  error?: string;
-}> {
-  const config = loadConfig();
+type JudgeRegistry = ExtensionContext["modelRegistry"];
+type JudgeAuth = Extract<Awaited<ReturnType<JudgeRegistry["getApiKeyAndHeaders"]>>, { ok: true }>;
 
-  // Try explicit judge model
-  if (config.judgeModel) {
-    const parts = config.judgeModel.split("/");
-    // Support 2-part (provider/model) and 3-part (provider/model/submodel) formats
-    if (parts.length >= 2) {
-      const provider = parts[0];
-      const modelId = parts.slice(1).join("/");
-      if (!isModelAvailable(provider, modelId)) return { error: `Judge model not found: ${config.judgeModel}` };
-      const m = getModelFromRegistry(provider, modelId);
-      if (!m) return { error: `Judge model not available (custom provider not yet registered): ${config.judgeModel}` };
-      return { model: m };
+async function pickJudgeModel(
+  registry: JudgeRegistry,
+  role: JudgeRole | undefined,
+): Promise<{ model: Model<any>; auth: JudgeAuth } | { error: string }> {
+  const explicit = loadConfig().judgeModel;
+  let pairs: JudgeModelPair[];
+  if (explicit) {
+    const slash = explicit.indexOf("/");
+    if (slash <= 0 || slash === explicit.length - 1) {
+      return { error: `Invalid judge model format: ${explicit}. Use "provider/model" or "provider/model/submodel"` };
     }
-    return {
-      error: `Invalid judge model format: ${config.judgeModel}. Use "provider/model" or "provider/model/submodel"`,
-    };
+    pairs = [[explicit.slice(0, slash), explicit.slice(slash + 1)]];
+  } else {
+    pairs = judgeModelCandidates(role);
   }
 
-  for (const [provider, modelId] of judgeModelCandidates(role)) {
-    if (isModelAvailable(provider, modelId)) {
-      const model = getModelFromRegistry(provider, modelId);
-      if (model) return { model };
+  let authError: string | undefined;
+  for (const [provider, modelId] of pairs) {
+    const model = registry.find(provider, modelId);
+    if (!model) continue;
+    try {
+      const auth = await registry.getApiKeyAndHeaders(model);
+      if (auth.ok && auth.apiKey) return { model, auth };
+      authError ??= `No usable authentication for ${provider}/${modelId}`;
+    } catch {
+      authError ??= `Authentication lookup failed for ${provider}/${modelId}`;
     }
   }
-
-  return { error: "No suitable judge model found. Set PI_GOAL_JUDGE_MODEL." };
+  return {
+    error: authError ?? (explicit
+      ? `Judge model not found: ${explicit}`
+      : "No suitable judge model found. Set PI_GOAL_JUDGE_MODEL."),
+  };
 }
 
 /**
@@ -460,69 +465,18 @@ async function callJudge(
     };
   }
 
-  // Pick judge model
   const judgeRole = readJudgeRole();
-  const { model: judgeModel, error: modelError } = await pickJudgeModel(judgeRole);
-  if (!judgeModel) {
-    if (config.failOpen) {
-      return {
-        done: false,
-        blocked: false,
-        reason: `No judge model: ${modelError} - continuing`,
-        confidence: 0,
-        issues: [],
-      };
-    }
+  const selection = await pickJudgeModel(ctx.modelRegistry, judgeRole);
+  if ("error" in selection) {
     return {
       done: false,
-      blocked: true,
-      reason: `No judge model available: ${modelError}`,
+      blocked: !config.failOpen,
+      reason: config.failOpen ? `${selection.error} - continuing` : selection.error,
       confidence: 0,
       issues: [],
     };
   }
-
-  // Get auth via pi's model registry (includes all configured providers)
-  let auth;
-  try {
-    auth = await ctx.modelRegistry.getApiKeyAndHeaders(judgeModel);
-  } catch (err: any) {
-    if (config.failOpen) {
-      return {
-        done: false,
-        blocked: false,
-        reason: `Auth lookup failed: ${err.message ?? "unknown"} - continuing`,
-        confidence: 0,
-        issues: [],
-      };
-    }
-    return {
-      done: false,
-      blocked: true,
-      reason: `Auth lookup failed: ${err.message ?? "unknown"}`,
-      confidence: 0,
-      issues: [],
-    };
-  }
-
-  if (!auth.ok || !auth.apiKey) {
-    if (config.failOpen) {
-      return {
-        done: false,
-        blocked: false,
-        reason: `No auth for judge model - continuing (${!auth.ok ? auth.error : "no API key"})`,
-        confidence: 0,
-        issues: [],
-      };
-    }
-    return {
-      done: false,
-      blocked: true,
-      reason: `No auth for judge model: ${!auth.ok ? auth.error : "no API key"}`,
-      confidence: 0,
-      issues: [],
-    };
-  }
+  const { model: judgeModel, auth } = selection;
 
   // Build transcript
   const transcript = buildJudgeTranscript(ctx, config);
@@ -1378,6 +1332,8 @@ function registerCommands(pi: ExtensionAPI) {
 // ── Main Extension ──────────────────────────────────────────────────────────
 
 export default function goalExtension(pi: ExtensionAPI) {
+  if (!loadConfigFromEnv().enabled) return;
+
   // Restore state on session start
   pi.on("session_start", async (_event: SessionStartEvent, ctx) => {
     // Capture pi's model registry — includes user-configured custom providers.
