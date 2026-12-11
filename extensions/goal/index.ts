@@ -182,7 +182,7 @@ function persistGoalState(pi: ExtensionAPI) {
 
 function restoreGoalState(
   ctx: ExtensionContext | ExtensionCommandContext,
-): boolean {
+): void {
   goalState = null;
 
   try {
@@ -208,7 +208,8 @@ function restoreGoalState(
   // Reset in-memory transient state
   continuationInFlight = false;
 
-  return goalState !== null;
+  // Reopening a session must not authorize another run. Only change the clone.
+  if (goalState?.status === "active") goalState.status = "paused";
 }
 
 // ── Status Display ──────────────────────────────────────────────────────────
@@ -1310,14 +1311,10 @@ export default function goalExtension(pi: ExtensionAPI) {
     // This must be done at session start before any goal can be set.
     capturedModelRegistry = ctx.modelRegistry;
 
-    const hadGoal = restoreGoalState(ctx);
+    restoreGoalState(ctx);
 
-    if (hadGoal && goalState && ctx.hasUI) {
-      if (goalState.status === "active") {
-        ctx.ui.setStatus("goal", `${statusIcon("active")} Goal active`);
-      } else if (goalState.status === "paused") {
-        ctx.ui.setStatus("goal", `${statusIcon("paused")} Goal paused`);
-      }
+    if (goalState?.status === "paused" && ctx.hasUI) {
+      ctx.ui.setStatus("goal", `${statusIcon("paused")} Goal paused`);
     }
   });
 

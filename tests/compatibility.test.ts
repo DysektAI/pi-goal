@@ -43,12 +43,12 @@ test("the standalone judge reads the existing /config preference and keeps its f
   ]);
 });
 
-test("the real /goal command restores and resumes bundled goal entries", async (t) => {
+test("a restored active goal ignores ordinary turns until explicit resume", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "pi-goal-resume-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const ts = "2026-10-11T12:00:00Z";
   const state: GoalState = {
-    id: "existing-goal", condition: "Verify the baseline", status: "paused",
+    id: "existing-goal", condition: "Verify the baseline", status: "active",
     createdAt: ts, updatedAt: ts, turnsUsed: 5, lifetimeTurnsUsed: 17, maxTurns: 23,
     source: "interactive", judgeCallCount: 2, taskPlan: "1. Verify the package",
   };
@@ -92,7 +92,16 @@ test("the real /goal command restores and resumes bundled goal entries", async (
   assert.ok(start && command);
 
   await start({}, ctx);
+  const end = handlers.get("agent_end");
+  assert.ok(end);
+  await end({ messages: [
+    { role: "user", content: "What time is it?" },
+    { role: "assistant", content: [{ type: "text", text: "Noon." }] },
+  ] }, ctx);
+  assert.equal(prompts.length, 0);
+  assert.equal(writes.length, 0);
   await command("status", ctx);
+  assert.match(notices.at(-1) ?? "", /Goal is paused/);
   assert.match(notices.at(-1) ?? "", /Verify the baseline/);
   assert.match(notices.at(-1) ?? "", /Lifetime turns: 17/);
   assert.equal(await readFile(path, "utf8"), content);
@@ -154,10 +163,11 @@ test("automatic judging tries the next candidate when auth is missing", async (t
   process.env.PI_CODING_AGENT_DIR = agentDir;
   delete process.env.PI_GOAL_JUDGE_MODEL;
 
+  let goalCommand: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
   const attempts: string[] = [];
   const handlers = new Map<string, (event: unknown, ctx: ExtensionCommandContext) => Promise<void>>();
   const state: GoalState = {
-    id: "auth-fixture", condition: "Complete the check", status: "active",
+    id: "auth-fixture", condition: "Complete the check", status: "paused",
     createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", turnsUsed: 0,
     lifetimeTurnsUsed: 0, maxTurns: 20, source: "interactive",
   };
@@ -181,11 +191,15 @@ test("automatic judging tries the next candidate when auth is missing", async (t
     on(name: string, handler: (event: unknown, ctx: ExtensionCommandContext) => Promise<void>) {
       handlers.set(name, handler);
     },
-    registerCommand() {},
+    registerCommand(name: string, command: { handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }) {
+      if (name === "goal") goalCommand = command.handler;
+    },
     appendEntry() {},
     sendUserMessage() {},
   } as unknown as ExtensionAPI);
   await handlers.get("session_start")?.({}, ctx);
+  assert.ok(goalCommand);
+  await goalCommand("resume", ctx);
   await handlers.get("agent_end")?.({
     messages: [{ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "All done." }] }],
   }, ctx);
