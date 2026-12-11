@@ -191,3 +191,47 @@ test("automatic judging tries the next candidate when auth is missing", async (t
   }, ctx);
   assert.deepEqual(attempts, ["anthropic", "openai"]);
 });
+
+test("failed turns stall at the configured positive limit or the default", async (t) => {
+  const saved = process.env.PI_GOAL_STALL_LIMIT;
+  t.after(() => {
+    if (saved === undefined) delete process.env.PI_GOAL_STALL_LIMIT;
+    else process.env.PI_GOAL_STALL_LIMIT = saved;
+  });
+
+  for (const [value, limit] of [[undefined, 3], ["0", 3], ["2abc", 3], ["2", 2]] as const) {
+    if (value === undefined) delete process.env.PI_GOAL_STALL_LIMIT;
+    else process.env.PI_GOAL_STALL_LIMIT = value;
+    // Each extension instance caches its environment on first use.
+    const { default: extension } = await import(`../extensions/goal/index.ts?limit=${value}`);
+    const handlers = new Map<string, (event: unknown, ctx: ExtensionCommandContext) => Promise<void>>();
+    const commands = new Map<string, (args: string, ctx: ExtensionCommandContext) => Promise<void>>();
+    const writes: GoalState[] = [];
+    extension({
+      on(name: string, handler: (event: unknown, ctx: ExtensionCommandContext) => Promise<void>) {
+        handlers.set(name, handler);
+      },
+      registerCommand(name: string, command: { handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }) {
+        commands.set(name, command.handler);
+      },
+      appendEntry(_kind: string, data: GoalState) { writes.push(data); },
+      sendUserMessage() {},
+    } as unknown as ExtensionAPI);
+    const ctx = {
+      hasUI: false,
+      sessionManager: {
+        getEntries: () => [{ type: "custom", customType: "goal-state", data: {
+          id: "stall", status: "paused", condition: "Run tests", maxTurns: 20,
+          turnsUsed: 0, lifetimeTurnsUsed: 0,
+        } }],
+      },
+    } as unknown as ExtensionCommandContext;
+    await handlers.get("session_start")!({}, ctx);
+    await commands.get("goal")!("resume", ctx);
+    for (let count = 1; count <= limit; count++) {
+      await handlers.get("agent_end")!({ messages: [] }, ctx);
+      assert.equal(writes.at(-1)?.consecutiveFailures, count);
+      assert.equal(writes.at(-1)?.status, count === limit ? "stalled" : "active", String(value));
+    }
+  }
+});
