@@ -26,8 +26,8 @@
     "@earendil-works/pi-ai": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
     "@types/node": "22.20.5",
     "typescript": "6.0.3"
   },
@@ -44,7 +44,7 @@
     "README.md"
   ],
   "overrides": {
-    "@earendil-works/pi-coding-agent@1.8.0": {
+    "@earendil-works/pi-coding-agent@1.10.0": {
       "minimatch": "11.0.10"
     },
     "standardwebhooks": "1.1.1"
